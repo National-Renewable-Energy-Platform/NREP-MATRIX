@@ -1,6 +1,5 @@
 import type { Profile, TargetDoc } from '@/types';
 
-// Maps result codes to section admin emails
 const RESULT_ADMIN_MAP: Record<string, string[]> = {
   'R1': ['mkizza@nrep.ug'],
   'R3': ['mkizza@nrep.ug'],
@@ -10,24 +9,26 @@ const RESULT_ADMIN_MAP: Record<string, string[]> = {
   'R5': ['pnduhuura@nrep.ug'],
 };
 
+function approved(profile: Profile | null): boolean {
+  return !!profile && profile.status === 'approved';
+}
+
 export function isSuperAdmin(profile: Profile | null): boolean {
-  return !!profile && profile.role === 'super_admin' && profile.status === 'approved';
+  return approved(profile) && profile!.role === 'super_admin';
 }
 
 export function isAdmin(profile: Profile | null): boolean {
-  return !!profile && (profile.role === 'admin' || profile.role === 'super_admin') && profile.status === 'approved';
+  return approved(profile) && (profile!.role === 'admin' || profile!.role === 'super_admin');
 }
 
-// System admin = admin with no sections (Dr. Mukisa, Derrick)
 export function isSystemAdmin(profile: Profile | null): boolean {
   return isAdmin(profile) && (!profile?.sectionSlugs || profile.sectionSlugs.length === 0);
 }
 
-// Section admin = admin WITH sections (Kizza, Nabaho, Nduhuura)
 export function isSectionAdmin(profile: Profile | null, target?: TargetDoc): boolean {
-  if (!profile || profile.status !== 'approved') return false;
-  if (profile.role !== 'admin') return false;
-  if (!profile.sectionSlugs || profile.sectionSlugs.length === 0) return false;
+  if (!approved(profile)) return false;
+  if (profile!.role !== 'admin') return false;
+  if (!profile!.sectionSlugs || profile!.sectionSlugs.length === 0) return false;
   return true;
 }
 
@@ -40,44 +41,58 @@ export function canAccessReviewQueue(profile: Profile | null): boolean {
 }
 
 export function canEditTarget(profile: Profile | null, target: TargetDoc): boolean {
-  if (!profile || profile.status !== 'approved') return false;
+  if (!approved(profile)) return false;
   if (isAdmin(profile)) return true;
-  if (profile.role === 'member') {
-    return target.assignedUserIds.includes(profile.userId);
+  if (profile!.role === 'member' || profile!.role === 'analyst') {
+    return target.assignedUserIds?.includes(profile!.userId) ?? false;
   }
-  return target.assignedUserIds.includes(profile.userId);
+  return false;
 }
 
+/**
+ * canContributeToTarget — controls upload, comment, and link buttons.
+ * More permissive than canEditTarget: also allows sectionSlugs as fallback
+ * in case assignedUserIds is stale or mismatched.
+ */
 export function canContributeToTarget(profile: Profile | null, target: TargetDoc): boolean {
-  if (!profile || profile.status !== 'approved') return false;
+  if (!approved(profile)) return false;
   if (isAdmin(profile)) return true;
-  if (profile.role === 'analyst') return true;
-  return target.assignedUserIds.includes(profile.userId);
+  if (profile!.role === 'analyst') return true;
+  if (profile!.role === 'member') {
+    // Primary: direct assignment
+    if (target.assignedUserIds?.includes(profile!.userId)) return true;
+    // Fallback: section membership (handles edge case where userId mismatch exists)
+    if (profile!.sectionSlugs?.includes(target.sectionSlug)) return true;
+    return false;
+  }
+  return false;
 }
 
 export function canReviewUpdates(profile: Profile | null): boolean {
-  if (!profile || profile.status !== 'approved') return false;
-  return isAdmin(profile) || profile.role === 'analyst';
+  if (!approved(profile)) return false;
+  return isAdmin(profile) || profile!.role === 'analyst';
 }
 
-// Section admin can score targets in their result areas
 export function canScoreTarget(profile: Profile | null, target: TargetDoc, resultCode?: string): boolean {
-  if (!profile || profile.status !== 'approved') return false;
-  if (profile.role !== 'admin') return false;
-  if (!profile.sectionSlugs || profile.sectionSlugs.length === 0) return false;
-  if (!resultCode) return true; // fallback
+  if (!approved(profile)) return false;
+  if (profile!.role !== 'admin') return false;
+  if (!profile!.sectionSlugs || profile!.sectionSlugs.length === 0) return false;
+  if (!resultCode) return true;
   const admins = RESULT_ADMIN_MAP[resultCode] ?? [];
-  return admins.includes(profile.email);
+  return admins.includes(profile!.email);
 }
 
-// Member can score their own targets
 export function canGiveMemberScore(profile: Profile | null, target?: TargetDoc): boolean {
-  if (!profile || profile.status !== 'approved') return false;
+  if (!approved(profile)) return false;
   if (!target) return false;
-  return profile.role === 'member' && target.assignedUserIds.includes(profile.userId);
+  if (profile!.role !== 'member') return false;
+  // Primary: direct assignment
+  if (target.assignedUserIds?.includes(profile!.userId)) return true;
+  // Fallback: section membership
+  if (profile!.sectionSlugs?.includes(target.sectionSlug)) return true;
+  return false;
 }
 
-// Dr. Mukisa (system admin) gives overall score
 export function canGiveOverallScore(profile: Profile | null): boolean {
   return isSystemAdmin(profile);
 }
