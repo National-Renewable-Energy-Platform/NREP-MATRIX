@@ -1,6 +1,8 @@
 'use client';
 
 import { Suspense, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { GroupedMatrix } from '@/components/GroupedMatrix';
 import { TargetTable } from '@/components/TargetTable';
@@ -22,11 +24,21 @@ function MatrixPageInner() {
   const { data, loading, error } = useMatrixData();
   const { profile } = useAuth();
   const [view, setView] = useState<'grouped' | 'table'>('grouped');
+  const searchParams = useSearchParams();
+  const resultFilter = searchParams.get('result') ?? 'all';
 
-  const overallPct = useMemo(() => {
-    if (!data) return 0;
-    return averageProgress(data.targets.map((t) => t.progressPercent ?? 0));
-  }, [data]);
+  const filteredTargets = useMemo(() => {
+    if (!data) return [];
+    if (resultFilter === 'all') return data.targets;
+    return data.targets.filter((t) => t.resultId === resultFilter);
+  }, [data, resultFilter]);
+
+  const overallPct = useMemo(() => averageProgress(filteredTargets.map((t) => t.progressPercent ?? 0)), [filteredTargets]);
+
+  const activeResult = useMemo(
+    () => (resultFilter === 'all' ? null : data?.results.find((r) => r.$id === resultFilter) ?? null),
+    [data, resultFilter]
+  );
 
   return (
     <AppShell>
@@ -35,10 +47,23 @@ function MatrixPageInner() {
         {/* Header */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-xs uppercase tracking-wider text-clay">Implementation matrix</p>
-            <h1 className="mt-1 font-display text-3xl text-ink">Targets &amp; activities</h1>
+            <p className="font-mono text-xs uppercase tracking-wider text-clay">
+              Implementation matrix{activeResult ? ` — ${activeResult.code}` : ''}
+            </p>
+            <h1 className="mt-1 font-display text-3xl text-ink">
+              {activeResult ? activeResult.title : 'Targets & activities'}
+            </h1>
             <p className="mt-1 text-sm text-charcoal/50">
-              Grouped by strategic result and output — click any output to collapse it.
+              {activeResult ? (
+                <>
+                  Showing only {activeResult.code} targets & outputs.{' '}
+                  <Link href="/matrix" className="underline" style={{ color: '#054653' }}>
+                    View all results
+                  </Link>
+                </>
+              ) : (
+                'Grouped by strategic result and output — click any output to collapse it.'
+              )}
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -87,16 +112,16 @@ function MatrixPageInner() {
               <GroupedMatrix
                 data={data}
                 profile={profile}
-                resultFilter="all"
+                resultFilter={resultFilter}
                 sectionFilter="all"
                 statusFilter="all"
               />
             ) : (
               <>
                 <p className="mb-3 font-mono text-[11px] uppercase tracking-wider text-charcoal/40">
-                  {data.targets.length} targets · overall {overallPct}%
+                  {filteredTargets.length} targets · overall {overallPct}%
                 </p>
-                <TargetTable targets={data.targets} data={data} profile={profile} />
+                <TargetTable targets={filteredTargets} data={data} profile={profile} />
               </>
             )}
           </div>
