@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ID } from 'appwrite';
 import { storage } from '@/lib/appwrite/client';
 import { BUCKET_REPORTS } from '@/lib/appwrite/config';
 import { authedFetch } from '@/lib/authed-fetch';
@@ -236,10 +235,12 @@ function YearFileList({ yearRecordId, targetId, canUpload }: {
   async function handleFile(file: File) {
     setUploading(true);
     try {
-      const uploaded = await storage.createFile(BUCKET_REPORTS, ID.unique(), file);
-      await authedFetch(`/api/targets/${targetId}/reports`, {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('description', `year:${yearRecordId}`);
+      await authedFetch(`/api/targets/${targetId}/upload`, {
         method: 'POST',
-        body: JSON.stringify({ fileId: uploaded.$id, fileName: file.name, description: `year:${yearRecordId}` }),
+        body: formData,
       });
       await loadFiles();
     } catch (err: any) {

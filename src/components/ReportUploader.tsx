@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ID } from 'appwrite';
 import { storage } from '@/lib/appwrite/client';
 import { BUCKET_REPORTS } from '@/lib/appwrite/config';
 import { authedFetch } from '@/lib/authed-fetch';
@@ -34,7 +33,6 @@ export function ReportUploader({
   const [reports,   setReports]   = useState<ReportDoc[]>([]);
   const [loading,   setLoading]   = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [progress,  setProgress]  = useState(0);
   const [error,     setError]     = useState<string | null>(null);
   const [dragging,  setDragging]  = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -61,38 +59,15 @@ export function ReportUploader({
     }
 
     setUploading(true);
-    setProgress(0);
     setError(null);
 
     try {
-      // Step 1: Upload to Appwrite Storage
-      let uploaded;
-      try {
-        uploaded = await storage.createFile(BUCKET_REPORTS, ID.unique(), file);
-        setProgress(60);
-      } catch (storageErr: any) {
-        const msg = storageErr.message ?? 'Upload failed';
-        if (msg.includes('unauthorized') || msg.includes('401')) {
-          throw new Error('Your session has expired. Please refresh the page and sign in again.');
-        }
-        if (msg.includes('permission') || msg.includes('403')) {
-          throw new Error('You do not have permission to upload files. Contact your administrator.');
-        }
-        throw new Error(`File upload failed: ${msg}`);
-      }
-
-      // Step 2: Record in database
-      try {
-        await authedFetch(`/api/targets/${targetId}/reports`, {
-          method: 'POST',
-          body: JSON.stringify({ fileId: uploaded.$id, fileName: file.name }),
-        });
-        setProgress(100);
-      } catch (dbErr: any) {
-        // Try to clean up the uploaded file
-        try { await storage.deleteFile(BUCKET_REPORTS, uploaded.$id); } catch { }
-        throw dbErr;
-      }
+      const formData = new FormData();
+      formData.append('file', file);
+      await authedFetch(`/api/targets/${targetId}/upload`, {
+        method: 'POST',
+        body: formData,
+      });
 
       await load();
       onReportUploaded?.();
@@ -100,7 +75,6 @@ export function ReportUploader({
       setError(err.message ?? 'Upload failed. Please try again.');
     } finally {
       setUploading(false);
-      setProgress(0);
       if (fileInput.current) fileInput.current.value = '';
     }
   }
@@ -139,7 +113,7 @@ export function ReportUploader({
             <span className="text-2xl">{uploading ? '⏳' : dragging ? '📂' : '📎'}</span>
             <span className="text-sm font-bold" style={{ color: dragging ? '#054653' : '#D97706' }}>
               {uploading
-                ? `Uploading… ${progress}%`
+                ? 'Uploading…'
                 : dragging
                   ? 'Drop to upload'
                   : 'Click to upload or drag & drop'}

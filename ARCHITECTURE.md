@@ -102,7 +102,8 @@ src/
       admin/users/               list + approve/patch (admin only)
       targets/[id]/              progress/status update
       targets/[id]/comments/     list + create
-      targets/[id]/reports/      list + register upload metadata
+      targets/[id]/reports/      list + legacy metadata registration
+      targets/[id]/upload/       upload file + create report metadata
   components/                    Sidebar, AppShell, ProgressDial, StatusBadge,
                                   StrategyCard, TargetTable, ProgressControls,
                                   CommentThread, ReportUploader, AuthShell

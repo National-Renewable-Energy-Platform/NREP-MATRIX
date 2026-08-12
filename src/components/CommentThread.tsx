@@ -23,9 +23,12 @@ export function CommentThread({
     setLoading(true);
     try {
       const res = await authedFetch(`/api/targets/${targetId}/comments`);
-      // Only show regular comments (not admin reviews)
+      // Links and admin reviews share the comments collection but have their own UI.
       setComments(
-        (res.comments ?? []).filter((c: any) => !c.body?.startsWith('[ADMIN REVIEW]'))
+        (res.comments ?? []).filter(
+          (c: CommentDoc) =>
+            !c.body?.startsWith('[ADMIN REVIEW]') && !c.body?.startsWith('[LINK] ')
+        )
       );
     } catch (err: any) {
       setError(err.message ?? 'Could not load comments.');
