@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { storage } from '@/lib/appwrite/client';
 import { BUCKET_REPORTS } from '@/lib/appwrite/config';
 import { authedFetch } from '@/lib/authed-fetch';
+import { useAuth } from '@/lib/auth-context';
+import { isAdmin } from '@/lib/permissions';
 import type { ReportDoc } from '@/types';
 
 function isImage(fileName: string): boolean {
@@ -30,12 +32,17 @@ export function ReportUploader({
   canUpload: boolean;
   onReportUploaded?: () => void;
 }) {
+  const { authUser, profile } = useAuth();
   const [reports,   setReports]   = useState<ReportDoc[]>([]);
   const [loading,   setLoading]   = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error,     setError]     = useState<string | null>(null);
   const [dragging,  setDragging]  = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  const canDelete = (r: ReportDoc) =>
+    !!authUser && (r.uploadedBy === authUser.$id || isAdmin(profile));
 
   async function load() {
     setLoading(true);
@@ -84,6 +91,23 @@ export function ReportUploader({
     setDragging(false);
     const file = e.dataTransfer.files[0];
     if (file) handleFile(file);
+  }
+
+  async function handleDelete(report: ReportDoc) {
+    if (!window.confirm('Are you sure you want to delete this file?')) return;
+
+    setDeletingId(report.$id);
+    setError(null);
+    try {
+      await authedFetch(`/api/targets/${targetId}/reports/${report.$id}`, {
+        method: 'DELETE',
+      });
+      setReports((prev) => prev.filter((r) => r.$id !== report.$id));
+    } catch (err: any) {
+      setError(err.message ?? 'Could not delete file.');
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   const downloadUrl = (fileId: string) =>
@@ -170,6 +194,18 @@ export function ReportUploader({
                       View ↗
                     </span>
                   </div>
+                  {canDelete(r) && (
+                    <button
+                      type="button"
+                      title="Delete file"
+                      disabled={deletingId === r.$id}
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDelete(r); }}
+                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold text-white transition hover:bg-red-600 disabled:opacity-50"
+                      style={{ backgroundColor: '#DC2626' }}
+                    >
+                      {deletingId === r.$id ? '…' : '✕'}
+                    </button>
+                  )}
                 </a>
               ))}
             </div>
@@ -192,11 +228,24 @@ export function ReportUploader({
                     </p>
                   </div>
                 </div>
-                <a href={downloadUrl(r.fileId)} target="_blank" rel="noopener noreferrer"
-                  className="ml-2 shrink-0 rounded px-2 py-1 text-xs font-bold"
-                  style={{ backgroundColor: '#EEF6F7', color: '#054653' }}>
-                  Download
-                </a>
+                <div className="ml-2 flex shrink-0 items-center gap-1.5">
+                  <a href={downloadUrl(r.fileId)} target="_blank" rel="noopener noreferrer"
+                    className="rounded px-2 py-1 text-xs font-bold"
+                    style={{ backgroundColor: '#EEF6F7', color: '#054653' }}>
+                    Download
+                  </a>
+                  {canDelete(r) && (
+                    <button
+                      type="button"
+                      disabled={deletingId === r.$id}
+                      onClick={() => handleDelete(r)}
+                      className="rounded px-2 py-1 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+                      style={{ backgroundColor: '#DC2626' }}
+                    >
+                      {deletingId === r.$id ? 'Deleting…' : 'Delete'}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
