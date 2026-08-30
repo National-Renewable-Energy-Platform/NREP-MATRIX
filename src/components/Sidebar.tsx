@@ -2,18 +2,32 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
-import { isAdmin, isSystemAdmin, canAccessReviewQueue } from '@/lib/permissions';
+import { isMatrixAdmin, isOverallMatrixAdmin, isSystemAdmin, canAccessReviewQueue } from '@/lib/permissions';
 
 const BRAND = '#054653';
 const ACTIVE = '#D98E2B';
+
+function NavGroupLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="mt-4 mb-1 px-3 font-mono text-[9px] font-bold uppercase tracking-widest"
+      style={{ color: 'rgba(255,255,255,0.35)' }}>
+      {children}
+    </p>
+  );
+}
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { profile, logout } = useAuth();
-  const adminUser = isAdmin(profile);
+  const matrixAdmin = isMatrixAdmin(profile);
+  // Overall Matrix Administrator: global (non-section) Matrix Admin — a Strategic
+  // Matrix concept, unrelated to the technical System Administrator below.
+  const overallMatrixAdmin = isOverallMatrixAdmin(profile);
+  // Technical System Administrator — independent capability, driven by
+  // profile.systemAdmin, NOT a Matrix Admin/role concept.
   const systemAdmin = isSystemAdmin(profile);
-  const sectionAdmin = adminUser && !systemAdmin;
+  const sectionAdmin = matrixAdmin && !overallMatrixAdmin;
   const showReviews = canAccessReviewQueue(profile);
   const isMember = profile?.role === 'member';
 
@@ -34,78 +48,96 @@ export function Sidebar() {
           </div>
         </div>
 
-        <nav className="mt-2 space-y-0.5 px-3">
-          <Link href="/dashboard"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
-            style={navStyle(pathname === '/dashboard' && !pathname.includes('mode'))}>
-            <span className="font-mono text-[10px] opacity-50">00</span>Dashboard
-          </Link>
-
-          <Link href="/matrix"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
-            style={navStyle(pathname.startsWith('/matrix'))}>
-            <span className="font-mono text-[10px] opacity-50">01</span>Matrix
-          </Link>
-
-          <Link href="/analysis"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
-            style={navStyle(pathname.startsWith('/analysis'))}>
-            <span className="font-mono text-[10px] opacity-50">02</span>Analysis
-          </Link>
-
-          {/* My Section — for members and section admins */}
-          {(isMember || sectionAdmin) && (
-            <Link href="/dashboard?mode=my_section"
+        <nav className="px-3">
+          <NavGroupLabel>Strategic Matrix</NavGroupLabel>
+          <div className="space-y-0.5">
+            <Link href="/dashboard"
               className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
-              style={navStyle(pathname.includes('mode=my_section'))}>
-              <span className="font-mono text-[10px] opacity-50">03</span>My Section
+              style={navStyle(pathname === '/dashboard' && !pathname.includes('mode'))}>
+              <span className="font-mono text-[10px] opacity-50">00</span>Dashboard
             </Link>
+
+            <Link href="/matrix"
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
+              style={navStyle(pathname.startsWith('/matrix'))}>
+              <span className="font-mono text-[10px] opacity-50">01</span>Matrix
+            </Link>
+
+            <Link href="/analysis"
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
+              style={navStyle(pathname.startsWith('/analysis'))}>
+              <span className="font-mono text-[10px] opacity-50">02</span>Analysis
+            </Link>
+
+            {/* My Section — for members and section admins */}
+            {(isMember || sectionAdmin) && (
+              <Link href="/dashboard?mode=my_section"
+                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
+                style={navStyle(pathname.includes('mode=my_section'))}>
+                <span className="font-mono text-[10px] opacity-50">03</span>My Section
+              </Link>
+            )}
+
+            {/* My Reviews — members only */}
+            {isMember && (
+              <Link href="/my-reviews"
+                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
+                style={navStyle(pathname.startsWith('/my-reviews'))}>
+                <span className="font-mono text-[10px] opacity-50">04</span>My Reviews
+              </Link>
+            )}
+
+            {/* Admin Overview — Overall Matrix Administrator, e.g. Dr. Mukisa */}
+            {overallMatrixAdmin && (
+              <Link href="/dashboard?mode=my_section"
+                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
+                style={navStyle(pathname.includes('mode=my_section'))}>
+                <span className="font-mono text-[10px] opacity-50">03</span>Admin Overview
+              </Link>
+            )}
+          </div>
+
+          {/* MATRIX ADMINISTRATION — Strategic Matrix data governance & oversight */}
+          {matrixAdmin && (
+            <>
+              <NavGroupLabel>Matrix Administration</NavGroupLabel>
+              <div className="space-y-0.5">
+                <Link href="/admin-comments"
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
+                  style={navStyle(pathname.startsWith('/admin-comments'))}>
+                  <span className="font-mono text-[10px] opacity-50">05</span>
+                  {overallMatrixAdmin ? 'All Comments' : 'Section Comments'}
+                </Link>
+
+                {showReviews && (
+                  <Link href="/admin/review"
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
+                    style={navStyle(pathname.startsWith('/admin/review'))}>
+                    <span className="font-mono text-[10px] opacity-50">06</span>Review queue
+                  </Link>
+                )}
+
+                <Link href="/admin"
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
+                  style={navStyle(pathname === '/admin')}>
+                  <span className="font-mono text-[10px] opacity-50">07</span>Matrix Overview
+                </Link>
+              </div>
+            </>
           )}
 
-          {/* My Reviews — members only */}
-          {isMember && (
-            <Link href="/my-reviews"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
-              style={navStyle(pathname.startsWith('/my-reviews'))}>
-              <span className="font-mono text-[10px] opacity-50">04</span>My Reviews
-            </Link>
-          )}
-
-          {/* Admin Overview — system admin (Dr. Mukisa) */}
+          {/* SYSTEM ADMINISTRATION — technical diagnostics, separate from Matrix Administration */}
           {systemAdmin && (
-            <Link href="/dashboard?mode=my_section"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
-              style={navStyle(pathname.includes('mode=my_section'))}>
-              <span className="font-mono text-[10px] opacity-50">03</span>Admin Overview
-            </Link>
-          )}
-
-          {/* Comments & Reviews — admins only */}
-          {adminUser && (
-            <Link href="/admin-comments"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
-              style={navStyle(pathname.startsWith('/admin-comments'))}>
-              <span className="font-mono text-[10px] opacity-50">{systemAdmin ? '04' : '04'}</span>
-              {systemAdmin ? 'All Comments' : 'Section Comments'}
-            </Link>
-          )}
-
-          {/* Review queue */}
-          {showReviews && (
-            <Link href="/admin/review"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
-              style={navStyle(pathname.startsWith('/admin/review'))}>
-              <span className="font-mono text-[10px] opacity-50">05</span>Review queue
-            </Link>
-          )}
-
-          {/* Admin panel */}
-          {adminUser && (
-            <Link href="/admin"
-              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
-              style={navStyle(pathname === '/admin')}>
-              <span className="font-mono text-[10px] opacity-50">06</span>Admin
-            </Link>
+            <>
+              <NavGroupLabel>System Administration</NavGroupLabel>
+              <div className="space-y-0.5">
+                <Link href="/admin/system"
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition"
+                  style={navStyle(pathname.startsWith('/admin/system'))}>
+                  <span className="font-mono text-[10px] opacity-50">08</span>System Health
+                </Link>
+              </div>
+            </>
           )}
         </nav>
       </div>

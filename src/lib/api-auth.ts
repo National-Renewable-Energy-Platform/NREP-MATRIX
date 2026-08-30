@@ -54,8 +54,36 @@ export function requireApproved(profile: Profile) {
   }
 }
 
+/**
+ * Gate for Strategic Matrix Administrator routes (matrix data governance:
+ * users, assignments, reviews, submissions). Kept under its original name
+ * since it's used throughout the app — requireMatrixAdmin below is a
+ * same-behavior alias for new code that wants the unambiguous name.
+ *
+ * Accepts both `admin` and `super_admin`, matching the client-side isAdmin()/
+ * isMatrixAdmin() check in src/lib/permissions.ts. (Previously this only
+ * accepted `admin`, which let the UI show Matrix Admin actions to a
+ * super_admin that the server would then reject with 403 — fixed.)
+ */
 export function requireAdmin(profile: Profile) {
-  if (profile.role !== 'admin' || profile.status !== 'approved') {
+  if ((profile.role !== 'admin' && profile.role !== 'super_admin') || profile.status !== 'approved') {
     throw new ApiAuthError('Administrator access required.', 403);
+  }
+}
+
+/** Preferred name for requireAdmin — use this in new Strategic Matrix admin routes. */
+export function requireMatrixAdmin(profile: Profile) {
+  requireAdmin(profile);
+}
+
+/**
+ * Gate for technical System Administrator routes (/api/admin/system/*).
+ * Independent of the Matrix Admin `role` check above — driven by the
+ * `systemAdmin` capability flag so it can be granted without also granting
+ * Strategic Matrix data-governance rights. (Formerly requireTechAdmin.)
+ */
+export function requireSystemAdmin(profile: Profile) {
+  if (!profile.systemAdmin || profile.status !== 'approved') {
+    throw new ApiAuthError('System Administrator access required.', 403);
   }
 }

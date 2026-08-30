@@ -9,6 +9,14 @@ export interface Profile {
   status: ProfileStatus;
   sectionSlugs: string[];
   createdAt: string;
+  /**
+   * Technical System Administrator capability flag — independent of `role`.
+   * Grants access to /admin/system and its diagnostic APIs only; it is NOT a
+   * Strategic Matrix Admin privilege. Requires the `systemAdmin` attribute on
+   * the `profiles` collection (see scripts/add-system-admin-field.mjs); reads
+   * as `undefined`/falsy for any profile predating that migration.
+   */
+  systemAdmin?: boolean;
 }
 
 export interface Section {
@@ -126,4 +134,46 @@ export interface RecActionDoc {
   score: number | null;
   actionedAt: string;
   status: 'pending' | 'in_progress' | 'completed';
+}
+
+/**
+ * System Administrator-editable diagnostic/config values — a single document
+ * (id SYSTEM_SETTINGS_DOC_ID) in the system_settings collection. Deliberately
+ * limited to safe, non-secret operational knobs; never holds API keys,
+ * credentials, or collection/database identifiers.
+ */
+export interface SystemSettings {
+  $id: string;
+  testTargetCode: string;
+  expectedTargetCount: number;
+  staleDataThresholdDays: number;
+  lowProgressThreshold: number;
+  healthCheckRefreshIntervalSeconds: number;
+  diagnosticsEnabled: boolean;
+  notificationTestRecipient: string | null;
+  maintenanceModeEnabled: boolean;
+  maintenanceMessage: string | null;
+  updatedBy: string | null;
+  updatedByName: string | null;
+  updatedAt: string | null;
+}
+
+export type AuditAction =
+  | 'system_admin_granted'
+  | 'system_admin_revoked'
+  | 'password_reset'
+  | 'diagnostic_config_updated'
+  | 'maintenance_setting_updated'
+  | 'diagnostic_cleanup_failed';
+
+/** Lightweight technical audit trail — System Admin actions only. */
+export interface AuditLogEntry {
+  $id: string;
+  actorUserId: string;
+  actorName: string;
+  actorEmail: string;
+  action: AuditAction;
+  target: string | null;
+  metadata: string | null;
+  createdAt: string;
 }

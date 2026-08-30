@@ -11,7 +11,7 @@ import { averageProgress } from '@/lib/progress';
 import { getPctColors, getBandColors, BAND_LABELS } from '@/lib/progress-bands';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useAuth } from '@/lib/auth-context';
-import { isAdmin } from '@/lib/permissions';
+import { isOverallMatrixAdmin } from '@/lib/permissions';
 import type { ResultDoc, TargetDoc } from '@/types';
 import { AdminOverview } from '@/app/dashboard/AdminOverview';
 
@@ -40,18 +40,19 @@ function DashboardPageInner() {
   const modeFromUrl = searchParams.get('mode') as DashMode | null;
   const [mode, setMode] = useState<DashMode>(modeFromUrl === 'my_section' ? 'my_section' : 'overview');
 
-  const adminUser = isAdmin(profile);
-  // System admin = admin with no sections (Dr. Mukisa, Derrick)
-  const isSystemAdmin = adminUser && (!profile?.sectionSlugs || profile.sectionSlugs.length === 0);
+  // Overall Matrix Administrator = Matrix Admin with no sectionSlugs, i.e. global
+  // matrix oversight rather than one section (Dr. Mukisa, Derrick). This is a
+  // Strategic Matrix concept, unrelated to technical System Administration.
+  const overallMatrixAdmin = isOverallMatrixAdmin(profile);
 
   const myTargets = useMemo(() => {
     if (!data || !profile) return [];
-    // System admin sees ALL targets
-    if (isSystemAdmin) return data.targets;
+    // Overall Matrix Administrator sees ALL targets
+    if (overallMatrixAdmin) return data.targets;
     // Everyone else: ONLY targets where they are personally assigned
     // Fixed: use assignedUserIds not sectionSlugs
     return data.targets.filter((t) => t.assignedUserIds.includes(profile.userId));
-  }, [data, profile, isSystemAdmin]);
+  }, [data, profile, overallMatrixAdmin]);
 
   const strategicResults = useMemo(() => data?.results.filter(r => r.code !== 'R6') ?? [], [data]);
   const r6 = useMemo(() => data?.results.find(r => r.code === 'R6'), [data]);
@@ -77,7 +78,7 @@ function DashboardPageInner() {
     return map;
   }, [data]);
 
-  const myTabLabel = isSystemAdmin ? 'Admin Overview' : 'My Section';
+  const myTabLabel = overallMatrixAdmin ? 'Admin Overview' : 'My Section';
 
   return (
     <AppShell>
@@ -162,7 +163,7 @@ function DashboardPageInner() {
         )}
 
         {data && mode === 'my_section' && (
-          isSystemAdmin
+          overallMatrixAdmin
             ? <AdminOverview data={data} />
             : <MySectionView targets={myTargets} data={data} profile={profile} />
         )}

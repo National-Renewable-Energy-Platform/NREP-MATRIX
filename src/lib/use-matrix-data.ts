@@ -59,3 +59,54 @@ export function targetsForResult(data: MatrixTree, resultId: string) {
 export function targetsForSection(data: MatrixTree, sectionSlug: string) {
   return data.targets.filter((t) => t.sectionSlug === sectionSlug);
 }
+
+export interface OutputGroup {
+  output: OutputDoc;
+  targets: TargetDoc[];
+}
+
+export interface ResultGroup {
+  result: ResultDoc;
+  outputs: OutputGroup[];
+  /** All targets under this result, via output.resultId — flattened outputs[].targets. */
+  targets: TargetDoc[];
+}
+
+/**
+ * Canonical Result → Output → Target grouping — the SAME join /matrix itself
+ * uses (see GroupedMatrix.tsx): a target belongs to a result through
+ * `target.outputId → output.$id → output.resultId`, not through
+ * `target.resultId` directly. `target.resultId` is a denormalized copy kept
+ * in sync at write time; it is used for quick filters (e.g. /matrix's
+ * ?result= query param) but is NOT authoritative for grouping. Any
+ * admin/reporting view that groups targets by result should use this helper
+ * so it can never drift from what /matrix actually shows.
+ */
+export function groupMatrixByResult(data: MatrixTree): ResultGroup[] {
+  return data.results.map((result) => {
+    const outputs = data.outputs
+      .filter((o) => o.resultId === result.$id)
+      .map((output) => ({
+        output,
+        targets: data.targets.filter((t) => t.outputId === output.$id),
+      }));
+    return {
+      result,
+      outputs,
+      targets: outputs.flatMap((o) => o.targets),
+    };
+  });
+}
+
+/**
+ * Targets where the denormalized `target.resultId` disagrees with the
+ * canonical `output.resultId` — a data-quality signal for Matrix
+ * Administrators, not something /matrix itself needs to care about.
+ */
+export function findResultIdMismatches(data: MatrixTree): TargetDoc[] {
+  const outputsById = new Map(data.outputs.map((o) => [o.$id, o]));
+  return data.targets.filter((t) => {
+    const output = outputsById.get(t.outputId);
+    return !!output && output.resultId !== t.resultId;
+  });
+}

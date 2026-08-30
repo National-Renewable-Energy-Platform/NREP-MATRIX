@@ -2,8 +2,15 @@ import { NextResponse } from 'next/server';
 import { Query } from 'node-appwrite';
 import { getAdminClient } from '@/lib/appwrite/server';
 import { DATABASE_ID, COLLECTIONS } from '@/lib/appwrite/config';
-import { requireUser, requireAdmin, ApiAuthError } from '@/lib/api-auth';
+import { requireUser, requireMatrixAdmin, ApiAuthError } from '@/lib/api-auth';
 
+export const dynamic = 'force-dynamic';
+
+/**
+ * Strategic Matrix Admin user management — role, status, and section
+ * assignment only. Technical account recovery (password reset) is a System
+ * Admin capability; see /api/admin/system/users/[id]/reset-password.
+ */
 interface Body {
   status?: 'pending' | 'approved' | 'rejected';
   role?: 'admin' | 'analyst' | 'member' | 'viewer';
@@ -13,7 +20,7 @@ interface Body {
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   try {
     const { profile: caller } = await requireUser(req);
-    requireAdmin(caller);
+    requireMatrixAdmin(caller);
 
     const body: Body = await req.json();
     const { databases, teams, users } = getAdminClient();

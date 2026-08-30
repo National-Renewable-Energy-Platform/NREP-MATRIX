@@ -15,7 +15,14 @@ export const COLLECTIONS = {
   YEARLY_RECORDS: 'yearly_records',
   PENDING_UPDATES: 'pending_updates',
   REC_ACTIONS: 'rec_actions',
+  /** Singleton diagnostic/config document — System Admin only, no client permissions. */
+  SYSTEM_SETTINGS: 'system_settings',
+  /** Append-only technical audit trail — System Admin only, no client permissions. */
+  SYSTEM_AUDIT_LOG: 'system_audit_log',
 } as const;
+
+/** Fixed document ID for the single system_settings row. */
+export const SYSTEM_SETTINGS_DOC_ID = 'default';
 
 export const BUCKET_REPORTS = 'reports_bucket';
 

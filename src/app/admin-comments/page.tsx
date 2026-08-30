@@ -8,7 +8,7 @@ import { databases } from '@/lib/appwrite/client';
 import { DATABASE_ID, COLLECTIONS } from '@/lib/appwrite/config';
 import { authedFetch } from '@/lib/authed-fetch';
 import { Query } from 'appwrite';
-import { isAdmin, isSystemAdmin } from '@/lib/permissions';
+import { isAdmin, isOverallMatrixAdmin } from '@/lib/permissions';
 
 const RESULT_SECTION_ADMINS: Record<string, string> = {
   R1: 'mkizza@nrep.ug', R3: 'mkizza@nrep.ug',
@@ -34,9 +34,9 @@ export default function AdminCommentsPage() {
       const resultsMap: Record<string, any> = {};
       for (const r of resultsRes.documents) resultsMap[r.$id] = r;
 
-      const systemAdmin = isSystemAdmin(profile);
+      const systemWideMatrixAdmin = isOverallMatrixAdmin(profile);
       const myTargets = targetsRes.documents.filter((t: any) => {
-        if (systemAdmin) return true;
+        if (systemWideMatrixAdmin) return true;
         const result = resultsMap[t.resultId];
         if (!result) return false;
         return RESULT_SECTION_ADMINS[result.code] === profile?.email;
@@ -95,10 +95,10 @@ export default function AdminCommentsPage() {
       <div className="mx-auto max-w-3xl px-8 py-10">
         <p className="font-mono text-xs uppercase tracking-wider text-clay">Admin</p>
         <h1 className="mt-1 font-display text-3xl text-ink">
-          {isSystemAdmin(profile) ? 'All Comments & Reviews' : 'Section Comments & Reviews'}
+          {isOverallMatrixAdmin(profile) ? 'All Comments & Reviews' : 'Section Comments & Reviews'}
         </h1>
         <p className="mt-1 text-sm text-gray-500 mb-5">
-          {isSystemAdmin(profile)
+          {isOverallMatrixAdmin(profile)
             ? 'All activity across the entire matrix. Write admin reviews directly from here.'
             : 'Activity in your section. Write reviews directly from here.'}
         </p>

@@ -30,9 +30,15 @@ export async function DELETE(
 
     try {
       await storage.deleteFile(BUCKET_REPORTS, report.fileId);
-    } catch (err) {
-      // If the file is already gone from storage, still remove the report record.
-      console.error('Failed to delete file from storage:', err);
+    } catch (err: any) {
+      // Only a confirmed "not found" means the file is already gone — safe to
+      // proceed and remove the report record. Any other failure (permissions,
+      // network, bucket unreachable, etc.) must NOT delete the report record,
+      // or the file would be orphaned in storage with nothing tracking it.
+      if (err?.code !== 404) {
+        console.error('Failed to delete file from storage:', err);
+        throw new ApiAuthError('Could not delete the file from storage. The report was not removed.', 502);
+      }
     }
 
     await databases.deleteDocument(DATABASE_ID, COLLECTIONS.REPORTS, params.reportId);
